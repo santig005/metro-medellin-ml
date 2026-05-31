@@ -161,18 +161,20 @@ Sube los 7 artefactos de output a `s3://metro-medellin-datalake/` usando `boto3`
 
 ### Métricas globales — Test set 2025
 
-| Modelo | MAE | RMSE | R² | MAE equal-weight |
-|--------|-----|------|----|-----------------|
-| **Baseline** | **774.8** | 3,309 | 0.898 | **702.8** |
-| **XGBoost** ⚡ | **839.3** | **3,416** | **0.892** | — |
-| LGB_PerLinea | 887.4 | 3,587 | 0.880 | 802.5 |
-| LightGBM | 890.2 | 3,617 | 0.878 | — |
-| RandomForest | 905.4 | 3,930 | 0.856 | — |
-| RidgeBaseline | 1,872.3 | 8,442 | 0.337 | — |
+> ⭐ **Con datos 2022 + features GTFS: LGB_PerLinea supera al Baseline por primera vez (MAE 771.2 vs 791.8)**
+
+| Modelo | MAE | RMSE | R² |
+|--------|-----|------|----|
+| **LGB_PerLinea** ⭐ | **771.2** | 3,381 | 0.8937 |
+| Baseline | 791.8 | 3,310 | 0.8981 |
+| RandomForest | 799.1 | 3,411 | 0.8918 |
+| LightGBM | 808.4 | 3,373 | 0.8942 |
+| XGBoost ⚡ | 825.2 | 3,447 | 0.8895 |
+| RidgeBaseline | 1,965.4 | 9,453 | 0.1691 |
 
 ⚡ XGBoost tuneado con Optuna — ver [sección de hiperparámetros](#hiperparámetros-xgboost--optuna-tuning).
 
-El baseline gana porque LÍNEA A (demanda promedio ~30k) domina el MAE global y es muy predecible con el promedio histórico. El MAE "equal-weight" pondera cada línea igual, pero el baseline sigue siendo el mejor.
+Al incorporar datos de 2022 y features GTFS (`flota_activa`, `trips_por_hora`), LGB_PerLinea logra por primera vez superar al Baseline histórico (+2.6% mejora de MAE). El Baseline también se recalibra con los patrones de 2022, lo que explica el leve aumento de su MAE (774.8 → 791.8). Para líneas de alta periodicidad semanal (LÍNEA A, B), el Baseline sigue siendo competitivo; la ventaja de LGB_PerLinea se concentra en líneas con patrones más irregulares (LÍNEA H: −30%, LÍNEA O: −12%, LÍNEA L: −17%).
 
 ### El argumento central: festivos
 

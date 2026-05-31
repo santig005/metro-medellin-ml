@@ -13,6 +13,14 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import io
+import matplotlib.pyplot as plt
+import matplotlib.cm as cm_mpl
+import matplotlib.colors as mcolors_lib
+import matplotlib.patches as mpatches
+import folium
+from streamlit_folium import st_folium
+from PIL import Image as PILImage
 
 # ---------------------------------------------------------------------------
 # Configuración de página
@@ -34,6 +42,28 @@ COLOR_DARK    = "#1C2B3A"   # fondo oscuro textos
 COLOR_LIGHT   = "#F0F4F8"   # fondo claro
 
 MODELOS_PRINCIPALES = ["Baseline", "XGBoost", "LightGBM", "RandomForest", "LGB_PerLinea"]
+
+GEOJSON_TO_LINEA = {
+    "A": "LÍNEA A", "B": "LÍNEA B", "H": "LÍNEA H",
+    "J": "LÍNEA J", "K": "LÍNEA K", "L": "LÍNEA L",
+    "M": "LÍNEA M", "P": "LÍNEA P", "T": "LÍNEA T-A",
+    "1": "LÍNEA 1", "2": "LÍNEA 2", "O": "LÍNEA O",
+}
+
+COLOR_LINEA_ID = {
+    "LÍNEA A":   "#E31E24",
+    "LÍNEA B":   "#005CA9",
+    "LÍNEA 1":   "#F7941D",
+    "LÍNEA 2":   "#8DC63F",
+    "LÍNEA K":   "#9B59B6",
+    "LÍNEA J":   "#1ABC9C",
+    "LÍNEA H":   "#F39C12",
+    "LÍNEA L":   "#27AE60",
+    "LÍNEA M":   "#E74C3C",
+    "LÍNEA O":   "#3498DB",
+    "LÍNEA P":   "#95A5A6",
+    "LÍNEA T-A": "#D35400",
+}
 
 # ---------------------------------------------------------------------------
 # Carga de datos con caché
@@ -99,6 +129,180 @@ def tabla_festivos_comparativa(df_fest: pd.DataFrame) -> pd.DataFrame:
     return tabla[["Fecha", "festivo_nombre", "MAE Baseline", "MAE XGBoost", "Mejora %"]].rename(
         columns={"festivo_nombre": "Festivo"}
     )
+
+
+# ---------------------------------------------------------------------------
+# Mapa — funciones de soporte
+# ---------------------------------------------------------------------------
+@st.cache_data
+def cargar_geojson():
+    path = Path("data/raw/Lineas_Sistema_Metro.geojson")
+    if not path.exists():
+        return None
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+@st.cache_data
+def calcular_tabla_demanda(df: pd.DataFrame):
+    """Precomputa media de demanda por (linea, tipo_dia_calc, hora, es_festivo_flag)."""
+    sub = df[df["modelo"] == "Baseline"].copy()
+    sub["fecha_dt"] = pd.to_datetime(sub["fecha"])
+    sub["dia_semana"] = sub["fecha_dt"].dt.dayofweek
+    festivos_col = holidays_lib.Colombia(years=[2025])
+    fechas_fest = {str(k) for k in festivos_col.keys()}
+    sub["es_festivo_flag"] = sub["fecha_dt"].dt.date.astype(str).isin(fechas_fest).astype(int)
+    conditions = [
+        sub["dia_semana"] == 5,
+        (sub["dia_semana"] == 6) | (sub["es_festivo_flag"] == 1),
+    ]
+    sub["tipo_dia_calc"] = np.select(conditions, ["Sábado", "Domingo/Festivo"], default="Laboral")
+    tabla = (
+        sub.groupby(["linea", "tipo_dia_calc", "hora", "es_festivo_flag"])["real"]
+        .mean()
+        .reset_index(name="demanda_media")
+    )
+    max_por_linea = sub.groupby("linea")["real"].max().reset_index(name="max_historico")
+    return tabla, max_por_linea
+
+
+def _demanda_to_hex(norm_val: float) -> str:
+    rgba = cm_mpl.RdYlGn_r(float(max(0.0, min(1.0, norm_val))))
+    return mcolors_lib.to_hex(rgba)
+
+
+def _calcular_demandas_hora(tabla, max_por_linea, tipo_dia, hora, solo_festivos, lineas_sel, modo):
+    mask = (tabla["tipo_dia_calc"] == tipo_dia) & (tabla["hora"] == hora)
+    if solo_festivos:
+        mask &= (tabla["es_festivo_flag"] == 1)
+    sub_agg = tabla[mask].groupby("linea")["demanda_media"].mean()
+    sub_agg = sub_agg[sub_agg.index.isin(lineas_sel)]
+    if sub_agg.empty:
+        return {}
+    vals = sub_agg.values
+    min_v, max_v = float(vals.min()), float(vals.max())
+    max_hist = max_por_linea.set_index("linea")["max_historico"].to_dict()
+    result = {}
+    for linea, val in sub_agg.items():
+        if modo == "Totales":
+            norm = (val - min_v) / (max_v - min_v) if max_v > min_v else 0.5
+        else:
+            hist_max = float(max_hist.get(linea, max(float(val), 1.0)))
+            norm = float(val) / hist_max if hist_max > 0 else 0.0
+            norm = min(norm, 1.0)
+        result[linea] = (float(norm), float(val))
+    return result
+
+
+def _crear_mapa_folium(geojson_data, demandas, lineas_sel):
+    m = folium.Map(location=[6.2476, -75.5658], zoom_start=12, tiles="CartoDB positron")
+    for feat in geojson_data["features"]:
+        linea_g = feat["properties"].get("linea", "")
+        linea_p = GEOJSON_TO_LINEA.get(linea_g)
+        if not linea_p or linea_p not in lineas_sel:
+            continue
+        coords = feat["geometry"]["coordinates"]
+        latlons = [[c[1], c[0]] for c in coords]
+        norm_v, raw_v = demandas.get(linea_p, (0.0, 0.0))
+        color = _demanda_to_hex(norm_v)
+        width = 2.0 + norm_v * 10.0
+        id_color = COLOR_LINEA_ID.get(linea_p, "#888888")
+        # Capa de borde con color de identificación de línea
+        folium.PolyLine(
+            latlons, color=id_color, weight=width + 2.5,
+            opacity=0.3, smooth_factor=1,
+        ).add_to(m)
+        # Capa principal con color de demanda
+        folium.PolyLine(
+            latlons, color=color, weight=width,
+            opacity=0.9, smooth_factor=1,
+            tooltip=f"<b>{linea_p}</b><br>~{raw_v:,.0f} pax/hora",
+        ).add_to(m)
+    return m
+
+
+def _generar_gif_animacion(geojson_data, tabla, max_por_linea, tipo_dia, solo_festivos, lineas_sel, modo):
+    all_lons, all_lats = [], []
+    for feat in geojson_data["features"]:
+        if GEOJSON_TO_LINEA.get(feat["properties"].get("linea", "")) in lineas_sel:
+            for c in feat["geometry"]["coordinates"]:
+                all_lons.append(c[0])
+                all_lats.append(c[1])
+    if not all_lons:
+        return None
+    mg = 0.025
+    lon_min, lon_max = min(all_lons) - mg, max(all_lons) + mg
+    lat_min, lat_max = min(all_lats) - mg, max(all_lats) + mg
+
+    norm_cmap = mcolors_lib.Normalize(vmin=0, vmax=1)
+    frames = []
+
+    for hora in range(4, 24):
+        demandas = _calcular_demandas_hora(
+            tabla, max_por_linea, tipo_dia, hora, solo_festivos, lineas_sel, modo
+        )
+        fig, ax = plt.subplots(figsize=(8, 7), facecolor="#F8F9FA")
+        ax.set_facecolor("#EDF2F7")
+        ax.set_xlim(lon_min, lon_max)
+        ax.set_ylim(lat_min, lat_max)
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_title(
+            f"Demanda por línea  ·  {hora}:00 h  ·  {tipo_dia}",
+            fontsize=12, fontweight="bold", pad=12,
+        )
+        for feat in geojson_data["features"]:
+            linea_g = feat["properties"].get("linea", "")
+            linea_p = GEOJSON_TO_LINEA.get(linea_g)
+            if not linea_p or linea_p not in lineas_sel:
+                continue
+            coords = feat["geometry"]["coordinates"]
+            xs = [c[0] for c in coords]
+            ys = [c[1] for c in coords]
+            norm_v, _ = demandas.get(linea_p, (0.0, 0.0))
+            color = cm_mpl.RdYlGn_r(norm_cmap(norm_v))
+            lw = 1.5 + norm_v * 5.0
+            id_color = COLOR_LINEA_ID.get(linea_p, "#888888")
+            ax.plot(xs, ys, color=id_color, linewidth=lw + 2, alpha=0.25, solid_capstyle="round")
+            ax.plot(xs, ys, color=color, linewidth=lw, alpha=0.95, solid_capstyle="round")
+
+        sm = cm_mpl.ScalarMappable(cmap=cm_mpl.RdYlGn_r, norm=norm_cmap)
+        sm.set_array([])
+        cbar = fig.colorbar(sm, ax=ax, orientation="horizontal", pad=0.03, fraction=0.035)
+        cbar.set_label("Demanda relativa", fontsize=9)
+        cbar.set_ticks([0, 0.5, 1])
+        cbar.set_ticklabels(["Baja", "Media", "Alta"])
+
+        visible = [l for l in lineas_sel if l in demandas][:8]
+        if visible:
+            patches = [
+                mpatches.Patch(color=COLOR_LINEA_ID.get(l, "#888"), label=l.replace("LÍNEA ", "L."))
+                for l in visible
+            ]
+            ax.legend(
+                handles=patches, loc="lower right", fontsize=7, ncol=2,
+                framealpha=0.8, title="ID línea", title_fontsize=8,
+            )
+
+        fig.tight_layout()
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=100, bbox_inches="tight")
+        buf.seek(0)
+        frames.append(PILImage.open(buf).copy())
+        plt.close(fig)
+        buf.close()
+
+    if not frames:
+        return None
+    gif_buf = io.BytesIO()
+    frames[0].save(
+        gif_buf, format="GIF", save_all=True,
+        append_images=frames[1:], optimize=False,
+        duration=600, loop=0,
+    )
+    gif_buf.seek(0)
+    return gif_buf.read()
 
 
 # ---------------------------------------------------------------------------
@@ -541,6 +745,96 @@ def seccion_tendencia(df: pd.DataFrame, metrics: dict):
 
 
 # ---------------------------------------------------------------------------
+# Sección 4 — Mapa interactivo de demanda
+# ---------------------------------------------------------------------------
+def seccion_mapa(df: pd.DataFrame):
+    st.header("🗺️ Mapa de demanda")
+    st.caption(
+        "Visualización geográfica de la demanda horaria en el sistema Metro de Medellín. "
+        "El grosor y color de cada línea reflejan el promedio histórico de pasajeros "
+        "para la hora y tipo de día seleccionados."
+    )
+
+    geojson_data = cargar_geojson()
+    if geojson_data is None:
+        st.warning("GeoJSON no encontrado en data/raw/Lineas_Sistema_Metro.geojson")
+        return
+
+    tabla_demanda, max_por_linea = calcular_tabla_demanda(df)
+    lineas_disponibles = sorted(df["linea"].unique())
+
+    col_izq, col_der = st.columns([1, 2])
+    with col_izq:
+        tipo_dia = st.selectbox(
+            "Tipo de día",
+            ["Laboral", "Sábado", "Domingo/Festivo"],
+            key="mapa_tipo_dia",
+        )
+        hora = st.slider("Hora", min_value=4, max_value=23, value=8, key="mapa_hora")
+        solo_festivos = st.checkbox("Solo festivos", key="mapa_festivos")
+        modo_radio = st.radio(
+            "Escala de demanda",
+            ["Totales", "Normalizado (% capacidad máx por línea)"],
+            key="mapa_modo",
+        )
+        modo_animacion = st.checkbox("Modo animación (simular día completo)", key="mapa_anim")
+    with col_der:
+        lineas_sel = st.multiselect(
+            "Líneas visibles",
+            lineas_disponibles,
+            default=lineas_disponibles,
+            key="mapa_lineas",
+        )
+
+    if not lineas_sel:
+        st.warning("Selecciona al menos una línea.")
+        return
+
+    modo = "Totales" if modo_radio.startswith("Totales") else "Normalizado"
+
+    if modo_animacion:
+        st.info(
+            "El GIF animado genera 20 frames (horas 4–23). "
+            "Puede tardar entre 10 y 20 segundos."
+        )
+        if st.button("▶ Generar animación", key="mapa_btn_gif"):
+            with st.spinner("Renderizando animación..."):
+                gif_data = _generar_gif_animacion(
+                    geojson_data, tabla_demanda, max_por_linea,
+                    tipo_dia, solo_festivos, lineas_sel, modo,
+                )
+            if gif_data:
+                st.image(gif_data, caption=f"Demanda por hora — {tipo_dia}", use_column_width=True)
+            else:
+                st.warning("Sin datos suficientes para la animación con los filtros seleccionados.")
+    else:
+        demandas = _calcular_demandas_hora(
+            tabla_demanda, max_por_linea,
+            tipo_dia, hora, solo_festivos, lineas_sel, modo,
+        )
+        if not demandas:
+            st.warning(
+                "No hay datos para los filtros seleccionados. "
+                "Prueba desactivar 'Solo festivos' o cambiar el tipo de día."
+            )
+            return
+
+        mapa = _crear_mapa_folium(geojson_data, demandas, lineas_sel)
+        st_folium(mapa, width=700, height=520)
+
+        st.markdown("##### Demanda promedio — detalle por línea")
+        filas = [
+            {
+                "Línea": linea,
+                "Pax promedio": int(round(rv)),
+                "Demanda relativa": f"{nv * 100:.1f}%",
+            }
+            for linea, (nv, rv) in sorted(demandas.items(), key=lambda x: -x[1][1])
+        ]
+        st.dataframe(pd.DataFrame(filas), use_container_width=True, hide_index=True)
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 def main():
@@ -558,10 +852,11 @@ def main():
         df      = cargar_predictions()
         metrics = cargar_metrics()
 
-    tab1, tab2, tab3 = st.tabs([
+    tab1, tab2, tab3, tab4 = st.tabs([
         "🔍 Explorador de demanda",
         "🎉 Festivos críticos",
         "📉 Tendencia y recomendaciones",
+        "🗺️ Mapa de demanda",
     ])
 
     with tab1:
@@ -572,6 +867,9 @@ def main():
 
     with tab3:
         seccion_tendencia(df, metrics)
+
+    with tab4:
+        seccion_mapa(df)
 
 
 if __name__ == "__main__":
