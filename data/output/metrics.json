@@ -1,70 +1,70 @@
 {
   "Baseline": {
     "global": {
-      "mae": 774.83,
-      "rmse": 3309.41,
-      "r2": 0.8982,
+      "mae": 791.75,
+      "rmse": 3310.26,
+      "r2": 0.8981,
       "n": 57344
     },
     "por_linea": {
       "LÍNEA 1": {
-        "mae": 842.47,
-        "rmse": 1625.14
+        "mae": 862.36,
+        "rmse": 1641.5
       },
       "LÍNEA 2": {
-        "mae": 172.69,
-        "rmse": 318.99
+        "mae": 173.26,
+        "rmse": 318.21
       },
       "LÍNEA A": {
-        "mae": 5360.26,
-        "rmse": 10563.34
+        "mae": 5524.01,
+        "rmse": 10568.46
       },
       "LÍNEA B": {
-        "mae": 754.99,
-        "rmse": 1415.28
+        "mae": 758.75,
+        "rmse": 1417.76
       },
       "LÍNEA H": {
-        "mae": 47.46,
-        "rmse": 339.54
+        "mae": 27.79,
+        "rmse": 183.22
       },
       "LÍNEA J": {
-        "mae": 85.98,
-        "rmse": 188.08
+        "mae": 85.93,
+        "rmse": 192.78
       },
       "LÍNEA K": {
-        "mae": 123.35,
-        "rmse": 238.24
+        "mae": 115.66,
+        "rmse": 214.31
       },
       "LÍNEA L": {
-        "mae": 102.7,
-        "rmse": 202.31
+        "mae": 99.22,
+        "rmse": 137.72
       },
       "LÍNEA M": {
-        "mae": 77.53,
-        "rmse": 199.06
+        "mae": 79.83,
+        "rmse": 159.41
       },
       "LÍNEA O": {
-        "mae": 231.47,
-        "rmse": 345.74
+        "mae": 232.49,
+        "rmse": 332.7
       },
       "LÍNEA P": {
-        "mae": 150.3,
-        "rmse": 302.24
+        "mae": 153.32,
+        "rmse": 296.36
       },
       "LÍNEA T-A": {
-        "mae": 484.63,
-        "rmse": 822.54
+        "mae": 497.15,
+        "rmse": 823.96
       }
     },
     "festivos": {
       "festivo": {
-        "mae": 2201.35,
-        "rmse": 6610.87,
+        "mae": 2173.85,
+        "rmse": 6507.82,
         "n": 2760
       },
       "normal": {
-        "mae": 702.7,
-        "rmse": 3048.96,
+        "mae": 721.87,
+        "rmse": 3061.12,
         "n": 54584
       }
     },
@@ -73,362 +73,362 @@
   },
   "RidgeBaseline": {
     "global": {
-      "mae": 1872.26,
-      "rmse": 8441.95,
-      "r2": 0.3373,
+      "mae": 1965.37,
+      "rmse": 9452.49,
+      "r2": 0.1691,
       "n": 57344
     },
     "por_linea": {
       "LÍNEA 1": {
-        "mae": 1484.61,
-        "rmse": 1993.97
+        "mae": 1708.76,
+        "rmse": 2466.05
       },
       "LÍNEA 2": {
-        "mae": 368.59,
-        "rmse": 495.61
+        "mae": 329.42,
+        "rmse": 440.23
       },
       "LÍNEA A": {
-        "mae": 14275.88,
-        "rmse": 27453.01
+        "mae": 15434.51,
+        "rmse": 30766.27
       },
       "LÍNEA B": {
-        "mae": 1436.44,
-        "rmse": 1945.28
+        "mae": 1302.75,
+        "rmse": 1800.64
       },
       "LÍNEA H": {
-        "mae": 68.24,
-        "rmse": 125.57
+        "mae": 59.23,
+        "rmse": 105.16
       },
       "LÍNEA J": {
-        "mae": 348.39,
-        "rmse": 540.66
+        "mae": 289.42,
+        "rmse": 418.91
       },
       "LÍNEA K": {
-        "mae": 405.62,
-        "rmse": 556.34
+        "mae": 370.57,
+        "rmse": 511.37
       },
       "LÍNEA L": {
-        "mae": 122.9,
-        "rmse": 173.04
+        "mae": 109.4,
+        "rmse": 164.0
       },
       "LÍNEA M": {
-        "mae": 201.62,
-        "rmse": 254.87
+        "mae": 247.34,
+        "rmse": 312.08
       },
       "LÍNEA O": {
-        "mae": 343.72,
-        "rmse": 444.09
+        "mae": 333.11,
+        "rmse": 426.68
       },
       "LÍNEA P": {
-        "mae": 375.94,
-        "rmse": 630.29
+        "mae": 328.38,
+        "rmse": 484.69
       },
       "LÍNEA T-A": {
-        "mae": 904.75,
-        "rmse": 1156.18
+        "mae": 798.87,
+        "rmse": 1048.98
       }
     },
     "festivos": {
       "festivo": {
-        "mae": 1604.82,
-        "rmse": 5166.27,
+        "mae": 1508.34,
+        "rmse": 4920.82,
         "n": 2760
       },
       "normal": {
-        "mae": 1885.78,
-        "rmse": 8574.41,
+        "mae": 1988.48,
+        "rmse": 9625.13,
         "n": 54584
       }
     },
-    "mejora_mae_vs_baseline_pct": -141.63,
-    "mejora_rmse_vs_baseline_pct": -155.09
+    "mejora_mae_vs_baseline_pct": -148.23,
+    "mejora_rmse_vs_baseline_pct": -185.55
   },
   "RandomForest": {
     "global": {
-      "mae": 905.39,
-      "rmse": 3929.98,
-      "r2": 0.8564,
+      "mae": 799.1,
+      "rmse": 3410.57,
+      "r2": 0.8918,
       "n": 57344
     },
     "por_linea": {
       "LÍNEA 1": {
-        "mae": 948.22,
-        "rmse": 1764.08
+        "mae": 904.16,
+        "rmse": 1685.88
       },
       "LÍNEA 2": {
-        "mae": 200.92,
-        "rmse": 348.66
+        "mae": 202.39,
+        "rmse": 350.74
       },
       "LÍNEA A": {
-        "mae": 6473.3,
-        "rmse": 12595.59
+        "mae": 5448.37,
+        "rmse": 10879.22
       },
       "LÍNEA B": {
-        "mae": 882.01,
-        "rmse": 1615.83
+        "mae": 833.41,
+        "rmse": 1534.74
       },
       "LÍNEA H": {
-        "mae": 17.53,
-        "rmse": 32.82
+        "mae": 18.72,
+        "rmse": 38.4
       },
       "LÍNEA J": {
-        "mae": 98.43,
-        "rmse": 199.6
+        "mae": 99.98,
+        "rmse": 217.03
       },
       "LÍNEA K": {
-        "mae": 128.83,
-        "rmse": 216.66
+        "mae": 133.3,
+        "rmse": 242.89
       },
       "LÍNEA L": {
-        "mae": 85.95,
-        "rmse": 127.9
+        "mae": 86.13,
+        "rmse": 129.06
       },
       "LÍNEA M": {
-        "mae": 80.11,
-        "rmse": 137.81
+        "mae": 81.23,
+        "rmse": 140.68
       },
       "LÍNEA O": {
-        "mae": 222.76,
-        "rmse": 349.19
+        "mae": 221.6,
+        "rmse": 348.12
       },
       "LÍNEA P": {
-        "mae": 150.77,
-        "rmse": 289.65
+        "mae": 153.7,
+        "rmse": 295.84
       },
       "LÍNEA T-A": {
-        "mae": 533.48,
-        "rmse": 904.41
+        "mae": 501.28,
+        "rmse": 854.75
       }
     },
     "festivos": {
       "festivo": {
-        "mae": 1175.77,
-        "rmse": 5097.88,
+        "mae": 1155.22,
+        "rmse": 5101.94,
         "n": 2760
       },
       "normal": {
-        "mae": 891.72,
-        "rmse": 3861.56,
+        "mae": 781.09,
+        "rmse": 3302.12,
         "n": 54584
       }
     },
-    "mejora_mae_vs_baseline_pct": -16.85,
-    "mejora_rmse_vs_baseline_pct": -18.75
+    "mejora_mae_vs_baseline_pct": -0.93,
+    "mejora_rmse_vs_baseline_pct": -3.03
   },
   "LightGBM": {
     "global": {
-      "mae": 890.25,
-      "rmse": 3616.57,
-      "r2": 0.8784,
+      "mae": 808.4,
+      "rmse": 3372.56,
+      "r2": 0.8942,
       "n": 57344
     },
     "por_linea": {
       "LÍNEA 1": {
-        "mae": 919.31,
-        "rmse": 1673.88
+        "mae": 903.08,
+        "rmse": 1672.94
       },
       "LÍNEA 2": {
-        "mae": 190.42,
-        "rmse": 332.74
+        "mae": 196.19,
+        "rmse": 342.48
       },
       "LÍNEA A": {
-        "mae": 6372.11,
-        "rmse": 11565.62
+        "mae": 5519.61,
+        "rmse": 10745.33
       },
       "LÍNEA B": {
-        "mae": 871.69,
-        "rmse": 1563.8
+        "mae": 846.09,
+        "rmse": 1553.76
       },
       "LÍNEA H": {
-        "mae": 18.28,
-        "rmse": 36.37
+        "mae": 19.65,
+        "rmse": 45.99
       },
       "LÍNEA J": {
-        "mae": 104.72,
-        "rmse": 230.37
+        "mae": 107.15,
+        "rmse": 252.16
       },
       "LÍNEA K": {
-        "mae": 139.12,
-        "rmse": 260.39
+        "mae": 143.08,
+        "rmse": 277.44
       },
       "LÍNEA L": {
-        "mae": 81.47,
-        "rmse": 120.7
+        "mae": 83.24,
+        "rmse": 123.86
       },
       "LÍNEA M": {
-        "mae": 81.28,
-        "rmse": 142.34
+        "mae": 83.96,
+        "rmse": 152.32
       },
       "LÍNEA O": {
-        "mae": 211.11,
-        "rmse": 337.16
+        "mae": 218.59,
+        "rmse": 348.26
       },
       "LÍNEA P": {
-        "mae": 157.52,
-        "rmse": 304.85
+        "mae": 162.62,
+        "rmse": 326.49
       },
       "LÍNEA T-A": {
-        "mae": 513.66,
-        "rmse": 894.1
+        "mae": 502.99,
+        "rmse": 895.68
       }
     },
     "festivos": {
       "festivo": {
-        "mae": 1174.49,
-        "rmse": 4966.82,
+        "mae": 1160.85,
+        "rmse": 5071.42,
         "n": 2760
       },
       "normal": {
-        "mae": 875.88,
-        "rmse": 3534.63,
+        "mae": 790.58,
+        "rmse": 3263.25,
         "n": 54584
       }
     },
-    "mejora_mae_vs_baseline_pct": -14.9,
-    "mejora_rmse_vs_baseline_pct": -9.28
+    "mejora_mae_vs_baseline_pct": -2.1,
+    "mejora_rmse_vs_baseline_pct": -1.88
   },
   "XGBoost": {
     "global": {
-      "mae": 839.28,
-      "rmse": 3416.01,
-      "r2": 0.8915,
+      "mae": 825.17,
+      "rmse": 3447.05,
+      "r2": 0.8895,
       "n": 57344
     },
     "por_linea": {
       "LÍNEA 1": {
-        "mae": 896.49,
-        "rmse": 1610.91
+        "mae": 910.37,
+        "rmse": 1665.37
       },
       "LÍNEA 2": {
-        "mae": 190.14,
-        "rmse": 326.88
+        "mae": 200.86,
+        "rmse": 342.06
       },
       "LÍNEA A": {
-        "mae": 5884.8,
-        "rmse": 10915.7
+        "mae": 5660.35,
+        "rmse": 10998.73
       },
       "LÍNEA B": {
-        "mae": 846.24,
-        "rmse": 1498.52
+        "mae": 851.05,
+        "rmse": 1543.35
       },
       "LÍNEA H": {
-        "mae": 19.31,
-        "rmse": 35.94
+        "mae": 20.2,
+        "rmse": 45.49
       },
       "LÍNEA J": {
-        "mae": 100.57,
-        "rmse": 207.3
+        "mae": 109.14,
+        "rmse": 253.36
       },
       "LÍNEA K": {
-        "mae": 135.34,
-        "rmse": 234.21
+        "mae": 145.31,
+        "rmse": 280.48
       },
       "LÍNEA L": {
-        "mae": 88.35,
-        "rmse": 127.56
+        "mae": 86.22,
+        "rmse": 126.22
       },
       "LÍNEA M": {
-        "mae": 82.18,
-        "rmse": 138.93
+        "mae": 86.92,
+        "rmse": 152.45
       },
       "LÍNEA O": {
-        "mae": 215.94,
-        "rmse": 337.95
+        "mae": 223.71,
+        "rmse": 350.21
       },
       "LÍNEA P": {
-        "mae": 155.26,
-        "rmse": 293.9
+        "mae": 163.63,
+        "rmse": 325.91
       },
       "LÍNEA T-A": {
-        "mae": 502.46,
-        "rmse": 849.91
+        "mae": 511.2,
+        "rmse": 890.73
       }
     },
     "festivos": {
       "festivo": {
-        "mae": 1179.38,
-        "rmse": 4981.33,
+        "mae": 1164.58,
+        "rmse": 5012.09,
         "n": 2760
       },
       "normal": {
-        "mae": 822.08,
-        "rmse": 3317.3,
+        "mae": 808.0,
+        "rmse": 3348.54,
         "n": 54584
       }
     },
-    "mejora_mae_vs_baseline_pct": -8.32,
-    "mejora_rmse_vs_baseline_pct": -3.22
+    "mejora_mae_vs_baseline_pct": -4.22,
+    "mejora_rmse_vs_baseline_pct": -4.13
   },
   "LGB_PerLinea": {
     "global": {
-      "mae": 887.4,
-      "rmse": 3586.94,
-      "r2": 0.8804,
+      "mae": 771.16,
+      "rmse": 3380.71,
+      "r2": 0.8937,
       "n": 57344
     },
     "por_linea": {
       "LÍNEA 1": {
-        "mae": 1003.18,
-        "rmse": 1691.45
+        "mae": 817.26,
+        "rmse": 1595.09
       },
       "LÍNEA 2": {
-        "mae": 181.8,
-        "rmse": 322.44
+        "mae": 171.9,
+        "rmse": 318.37
       },
       "LÍNEA A": {
-        "mae": 6263.99,
-        "rmse": 11475.88
+        "mae": 5385.67,
+        "rmse": 10802.83
       },
       "LÍNEA B": {
-        "mae": 844.76,
-        "rmse": 1487.33
+        "mae": 754.21,
+        "rmse": 1466.31
       },
       "LÍNEA H": {
-        "mae": 18.16,
-        "rmse": 35.44
+        "mae": 19.39,
+        "rmse": 43.91
       },
       "LÍNEA J": {
-        "mae": 108.0,
-        "rmse": 216.8
+        "mae": 105.81,
+        "rmse": 232.44
       },
       "LÍNEA K": {
-        "mae": 136.26,
-        "rmse": 238.12
+        "mae": 134.17,
+        "rmse": 266.39
       },
       "LÍNEA L": {
-        "mae": 81.66,
-        "rmse": 122.43
+        "mae": 82.28,
+        "rmse": 123.86
       },
       "LÍNEA M": {
-        "mae": 82.28,
-        "rmse": 135.48
+        "mae": 77.82,
+        "rmse": 139.61
       },
       "LÍNEA O": {
-        "mae": 202.52,
-        "rmse": 329.46
+        "mae": 205.44,
+        "rmse": 335.04
       },
       "LÍNEA P": {
-        "mae": 156.52,
-        "rmse": 302.54
+        "mae": 161.79,
+        "rmse": 311.2
       },
       "LÍNEA T-A": {
-        "mae": 551.11,
-        "rmse": 884.32
+        "mae": 468.22,
+        "rmse": 849.9
       }
     },
     "festivos": {
       "festivo": {
-        "mae": 1180.6,
-        "rmse": 4990.35,
+        "mae": 1145.16,
+        "rmse": 5012.0,
         "n": 2760
       },
       "normal": {
-        "mae": 872.57,
-        "rmse": 3501.07,
+        "mae": 752.25,
+        "rmse": 3276.73,
         "n": 54584
       }
     },
-    "mejora_mae_vs_baseline_pct": -14.53,
-    "mejora_rmse_vs_baseline_pct": -8.39
+    "mejora_mae_vs_baseline_pct": 2.6,
+    "mejora_rmse_vs_baseline_pct": -2.13
   }
 }

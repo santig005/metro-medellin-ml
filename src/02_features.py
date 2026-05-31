@@ -37,6 +37,7 @@ def features_temporales(df: pd.DataFrame) -> pd.DataFrame:
     # El sistema muestra declive de ~2.9% (2023→2024) y ~8.4% (2024→2025).
     # Permite al modelo capturar la tendencia de caída en demanda.
     df["año_trend"] = df["año"] - 2023
+    df["covid_recovery"] = ((df["fecha"].dt.year == 2022) & (df["fecha"].dt.month <= 3)).astype(int)
     return df
 
 
@@ -146,7 +147,44 @@ def features_rolling(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# 7. INTERACCIONES DE ALTO VALOR
+# 7. FEATURES GTFS — flota_activa y trips_por_hora
+# ---------------------------------------------------------------------------
+def features_gtfs(df: pd.DataFrame) -> pd.DataFrame:
+    ROUTE_TO_LINEA = {
+        "LA": "LÍNEA A", "LB": "LÍNEA B", "TA": "LÍNEA T-A",
+        "L1": "LÍNEA 1", "L2": "LÍNEA 2", "LO": "LÍNEA O",
+        "LJ": "LÍNEA J", "LK": "LÍNEA K", "LH": "LÍNEA H",
+        "LM": "LÍNEA M", "LL": "LÍNEA L", "LP": "LÍNEA P",
+    }
+
+    gtfs = pd.read_csv("data/processed/gtfs_frequency.csv")
+    gtfs["linea_gtfs"] = gtfs["linea"].map(ROUTE_TO_LINEA)
+    gtfs = gtfs.rename(columns={"hora": "_hora_gtfs"})
+
+    # tipo_dia_gtfs: clasificar cada registro del df para hacer merge con GTFS
+    conditions = [
+        df["dia_semana"] == 5,
+        (df["dia_semana"] == 6) | (df["es_festivo"] == 1),
+    ]
+    df["tipo_dia_gtfs"] = np.select(conditions, ["Sábado", "Domingo/Festivo"], default="Laboral")
+
+    df = df.merge(
+        gtfs[["linea_gtfs", "tipo_dia", "_hora_gtfs", "trips_por_hora", "flota_activa"]],
+        left_on=["linea", "tipo_dia_gtfs", "hora_del_dia"],
+        right_on=["linea_gtfs", "tipo_dia", "_hora_gtfs"],
+        how="left",
+    ).drop(columns=["linea_gtfs", "tipo_dia", "_hora_gtfs"])
+
+    df["flota_activa"]   = df["flota_activa"].fillna(0)
+    df["trips_por_hora"] = df["trips_por_hora"].fillna(0)
+
+    n_match = (df["flota_activa"] > 0).sum()
+    print(f"[Features] GTFS merge: {n_match:,} registros con flota_activa > 0")
+    return df
+
+
+# ---------------------------------------------------------------------------
+# 8. INTERACCIONES DE ALTO VALOR
 # ---------------------------------------------------------------------------
 def features_interacciones(df: pd.DataFrame) -> pd.DataFrame:
     df["hora_x_dia_semana"]   = df["hora_del_dia"] * df["dia_semana"]
@@ -238,6 +276,9 @@ def main():
 
     print("[Features] Variables cíclicas...")
     df = features_ciclicas(df)
+
+    print("[Features] Features GTFS...")
+    df = features_gtfs(df)
 
     print("[Features] Encoding de líneas...")
     df, encoders = features_encoding(df)

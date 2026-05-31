@@ -37,7 +37,7 @@ OUT_MODEL_PERLINE = "data/output/models_per_line.pkl"  # dict con 12 modelos + f
 # Features que el modelo NO debe ver nunca
 COLS_EXCLUIR = {
     "fecha", "DIA_raw", "linea", "tipo_linea", "hora",
-    "pasajeros", "TOTAL",
+    "pasajeros", "TOTAL", "tipo_dia_gtfs",
 }
 
 # Features categóricas para LightGBM (necesitan dtype int en pandas)
