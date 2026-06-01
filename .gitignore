@@ -50,3 +50,6 @@ desktop.ini
 #   requirements.txt                    <- dependencias
 #   README.md                           <- documentación
 # =============================================================
+
+notebooks/
+data/raw/Afluencia_2022.xlsx
