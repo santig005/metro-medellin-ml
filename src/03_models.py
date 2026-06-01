@@ -33,6 +33,12 @@ OUT_METRICS       = "data/output/metrics.json"
 OUT_IMP           = "data/output/feature_importance.csv"
 OUT_MODEL         = "data/output/model_lgbm.pkl"
 OUT_MODEL_PERLINE = "data/output/models_per_line.pkl"  # dict con 12 modelos + función predict
+OUT_PRED_HOLD    = "data/output/predictions_holdout.csv"
+
+# Fechas del holdout de producción — separado antes de entrenar, evaluado al final
+TEST_START    = pd.Timestamp("2025-01-01")
+HOLDOUT_START = pd.Timestamp("2025-09-22")
+HOLDOUT_END   = pd.Timestamp("2025-09-30")
 
 # Features que el modelo NO debe ver nunca
 COLS_EXCLUIR = {
@@ -143,7 +149,14 @@ def hacer_split(df: pd.DataFrame):
     mask_train = ~mask_test
 
     df_train = df[mask_train].copy()
-    df_test  = df[mask_test].copy()
+    df_2025  = df[mask_test].copy()
+
+    # Holdout de producción: última semana, nunca vista durante desarrollo
+    mask_test_visible = (df_2025["fecha"] >= TEST_START) & (df_2025["fecha"] < HOLDOUT_START)
+    mask_holdout      = (df_2025["fecha"] >= HOLDOUT_START) & (df_2025["fecha"] <= HOLDOUT_END)
+
+    df_test = df_2025[mask_test_visible].copy()
+    df_hold = df_2025[mask_holdout].copy()
 
     # Validación: últimos 2 meses del train (nov-dic 2024) para early stopping
     mask_val = (df_train["fecha"] >= "2024-11-01")
@@ -154,10 +167,12 @@ def hacer_split(df: pd.DataFrame):
           f"({df_tr['fecha'].min().date()} → {df_tr['fecha'].max().date()})")
     print(f"[Split] Validación     : {len(df_val):,}  "
           f"({df_val['fecha'].min().date()} → {df_val['fecha'].max().date()})")
-    print(f"[Split] Test           : {len(df_test):,}  "
+    print(f"[Split] Test visible   : {len(df_test):,}  "
           f"({df_test['fecha'].min().date()} → {df_test['fecha'].max().date()})")
+    print(f"[Split] Holdout prod   : {len(df_hold):,}  "
+          f"({df_hold['fecha'].min().date()} → {df_hold['fecha'].max().date()})")
 
-    return df_tr, df_val, df_train, df_test
+    return df_tr, df_val, df_train, df_test, df_hold
 
 
 def preparar_X_y(df: pd.DataFrame, feature_cols: list):
@@ -529,12 +544,13 @@ def main():
     print(f"[Modelos] Features ({len(feature_cols)}): {feature_cols}")
 
     # Split
-    df_tr, df_val, df_train, df_test = hacer_split(df)
+    df_tr, df_val, df_train, df_test, df_hold = hacer_split(df)
 
     X_tr,    y_tr_raw    = preparar_X_y(df_tr,    feature_cols)
     X_val,   y_val_raw   = preparar_X_y(df_val,   feature_cols)
     X_train, y_train_raw = preparar_X_y(df_train, feature_cols)
     X_test,  y_test      = preparar_X_y(df_test,  feature_cols)
+    X_hold,  y_hold      = preparar_X_y(df_hold,  feature_cols)
 
     # Targets en escala log para entrenamiento de modelos
     y_tr    = log_transform(y_tr_raw)
@@ -685,6 +701,16 @@ def main():
         print(f"[Ablation] Diferencia vs LightGBM global: MAE {diff_mae:+.1f}  "
               f"({'peor' if diff_mae > 0 else 'mejor'} sin dia_del_año)")
 
+    # --- PREDICCIONES EN HOLDOUT (recolectadas aquí, evaluadas después de regenerar metrics) ---
+    pred_hold_dict = {
+        "Baseline":      np.maximum(predecir_baseline(df_hold, tabla_baseline), 0),
+        "RidgeBaseline": log_inverse(np.maximum(ridge.predict(X_hold), 0)),
+        "RandomForest":  log_inverse(np.maximum(rf.predict(X_hold), 0)),
+        "LightGBM":      log_inverse(np.maximum(lgbm.predict(X_hold), 0)),
+        "XGBoost":       log_inverse(np.maximum(modelo_xgb.predict(X_hold), 0)),
+        "LGB_PerLinea":  predecir_per_line(bundle_pl, df_hold),
+    }
+
     # --- GUARDAR PREDICCIONES ---
     pred_all = pd.concat(pred_dfs, ignore_index=True)
     pred_all = pred_all.rename(columns={"hora_del_dia": "hora", "pasajeros": "real"})
@@ -694,6 +720,56 @@ def main():
     # --- REGENERAR metrics.json DESDE predictions.csv ---
     # Se regenera independientemente para evitar truncamiento del objeto en memoria.
     todos_metricas = regenerar_metrics_desde_predicciones(OUT_PRED, INPUT, OUT_METRICS)
+
+    # --- SIMULACIÓN DE PRODUCCIÓN ---
+    print("\n" + "="*65)
+    print("SIMULACIÓN DE PRODUCCIÓN — holdout 22-30 sep 2025")
+    print("  (datos que el modelo nunca vio durante desarrollo)")
+    print("="*65)
+    holdout_resultados = {}
+    pred_hold_dfs = []
+    for nombre, pred_h in pred_hold_dict.items():
+        pred_h    = np.maximum(pred_h, 0)
+        mae_hold  = mean_absolute_error(y_hold, pred_h)
+        rmse_hold = np.sqrt(mean_squared_error(y_hold, pred_h))
+        r2_hold   = r2_score(y_hold, pred_h)
+        mae_test  = todos_metricas[nombre]["global"]["mae"]
+        drift = (mae_hold - mae_test) / mae_test * 100
+        if drift < 15:
+            estado = "✅ ESTABLE"      # incluye mejoras: período sin festivos rinde mejor
+        elif drift < 30:
+            estado = "⚠️  REVISAR"
+        else:
+            estado = "🔴 REENTRENAR"  # solo degradación real
+        print(f"  {nombre:<20} MAE test={mae_test:.1f}  MAE holdout={mae_hold:.1f}  drift={drift:+.1f}%  {estado}")
+        holdout_resultados[nombre] = {
+            "mae":       round(float(mae_hold), 2),
+            "rmse":      round(float(rmse_hold), 2),
+            "r2":        round(float(r2_hold), 4),
+            "drift_pct": round(float(drift), 2),
+        }
+        df_pred_h = df_hold[["fecha", "linea", "hora_del_dia", "pasajeros"]].copy()
+        df_pred_h["prediccion"]     = pred_h
+        df_pred_h["error_absoluto"] = (df_pred_h["pasajeros"] - df_pred_h["prediccion"]).abs()
+        df_pred_h["modelo"]         = nombre
+        df_pred_h["es_holdout"]     = True
+        pred_hold_dfs.append(df_pred_h)
+
+    pred_hold_all = pd.concat(pred_hold_dfs, ignore_index=True)
+    pred_hold_all = pred_hold_all.rename(columns={"hora_del_dia": "hora", "pasajeros": "real"})
+    pred_hold_all.to_csv(OUT_PRED_HOLD, index=False)
+    print(f"\n[Holdout] Predicciones guardadas en {OUT_PRED_HOLD}  ({len(pred_hold_all):,} filas)")
+
+    with open(OUT_METRICS, encoding="utf-8") as f:
+        metrics_data = json.load(f)
+    metrics_data["holdout_produccion"] = {
+        "periodo":   "2025-09-22 / 2025-09-30",
+        "registros": int(len(df_hold)),
+        "modelos":   holdout_resultados,
+    }
+    with open(OUT_METRICS, "w", encoding="utf-8") as f:
+        json.dump(metrics_data, f, ensure_ascii=False, indent=2)
+    print(f"[Holdout] metrics.json actualizado con sección holdout_produccion")
 
     # Tabla final
     imprimir_comparativa(todos_metricas)

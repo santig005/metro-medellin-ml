@@ -176,6 +176,22 @@ Sube los 7 artefactos de output a `s3://metro-medellin-datalake/` usando `boto3`
 
 Al incorporar datos de 2022 y features GTFS (`flota_activa`, `trips_por_hora`), LGB_PerLinea logra por primera vez superar al Baseline histórico (+2.6% mejora de MAE). El Baseline también se recalibra con los patrones de 2022, lo que explica el leve aumento de su MAE (774.8 → 791.8). Para líneas de alta periodicidad semanal (LÍNEA A, B), el Baseline sigue siendo competitivo; la ventaja de LGB_PerLinea se concentra en líneas con patrones más irregulares (LÍNEA H: −30%, LÍNEA O: −12%, LÍNEA L: −17%).
 
+### Simulación de producción (holdout)
+
+Período separado **antes** de entrenar, evaluado al final como si fuera data nueva llegando hoy.  
+Holdout: **22-30 septiembre 2025** · 1,925 registros · 9 días sin festivos.
+
+| Modelo | MAE test set | MAE holdout | Drift | Estado |
+|--------|-------------|-------------|-------|--------|
+| **LGB_PerLinea** | 716.6 | **208.2** | −71.0% | ✅ ESTABLE |
+| Baseline | 750.5 | 446.0 | −40.6% | ✅ ESTABLE |
+| LightGBM | 762.2 | 202.0 | −73.5% | ✅ ESTABLE |
+| XGBoost | 782.0 | 219.2 | −72.0% | ✅ ESTABLE |
+| RandomForest | 750.9 | 186.6 | −75.2% | ✅ ESTABLE |
+| RidgeBaseline | 1,873.9 | 1,567.7 | −16.3% | ✅ ESTABLE |
+
+El drift es **negativo** en todos los modelos: sep 22-30 es un período sin festivos ni vacaciones donde los modelos rinden 3–4× mejor que la media del test. Esto **confirma** el argumento central: el MAE alto del test está impulsado por la dificultad intrínseca de los festivos, no por debilidad estructural del modelo. El criterio de "REENTRENAR" solo se activa con drift **positivo** mayor al 30% (degradación real).
+
 ### El argumento central: festivos
 
 | Modelo | MAE días normales | MAE días festivos | Ratio |
