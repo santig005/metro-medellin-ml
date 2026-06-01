@@ -9,8 +9,8 @@ data/output/models_per_line.pkl
 
 # --- Datos procesados (se regeneran con 01_etl + 02_features) -
 data/processed/trusted.parquet
-data/processed/featured.parquet
 data/processed/label_encoders.json
+# featured.parquet (8 MB) se sube al repo — necesario para Streamlit Cloud
 
 # --- Claude Code (configuración interna, no es del proyecto) --
 .claude/
