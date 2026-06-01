@@ -114,7 +114,7 @@ def cargar_predictions() -> pd.DataFrame:
 
 
 @st.cache_data
-def cargar_metrics() -> dict:
+def cargar_metrics(mtime: float = 0) -> dict:
     with open("data/output/metrics.json", encoding="utf-8") as f:
         return json.load(f)
 
@@ -156,6 +156,17 @@ def cargar_gtfs_frequency():
     if not path.exists():
         return None
     return pd.read_csv(path)
+
+
+@st.cache_data
+def cargar_predictions_holdout(mtime: float = 0) -> pd.DataFrame:
+    path = Path("data/output/predictions_holdout.csv")
+    if not path.exists():
+        return pd.DataFrame()
+    df = pd.read_csv(path, parse_dates=["fecha"], encoding="utf-8")
+    df["linea"]  = df["linea"].str.strip()
+    df["modelo"] = df["modelo"].str.strip()
+    return df
 
 
 @st.cache_data
@@ -948,7 +959,7 @@ def tab3_cuello_botella(df_feat: pd.DataFrame, año_global: int, solo_laborales:
 def tab4_modelo_ml(df_pred: pd.DataFrame, df_feat: pd.DataFrame, metrics: dict, año_global: int, solo_laborales: bool) -> None:
     vista = st.radio(
         "Selecciona la vista",
-        ["📅 Predicción diaria", "🎉 Festivos críticos", "📉 Tendencia 2022-2025"],
+        ["📅 Predicción diaria", "🎉 Festivos críticos", "📉 Tendencia 2022-2025", "🔬 Simulación de producción"],
         horizontal=True, key="t4_vista",
     )
     st.markdown("---")
@@ -1099,23 +1110,28 @@ def tab4_modelo_ml(df_pred: pd.DataFrame, df_feat: pd.DataFrame, metrics: dict, 
         st.dataframe(tabla_c.style.map(_col_mej, subset=["Mejora %"]), use_container_width=True, hide_index=True)
 
         df_bar = df_fest[df_fest["modelo"].isin(["Baseline", mod_c])].copy()
-        df_bar["etiqueta"] = df_bar["fecha_date"].dt.strftime("%d/%m") + " " + df_bar["festivo_nombre"].str[:18]
+        # Etiqueta corta: solo fecha + nombre abreviado (10 chars) separados por espacio
+        df_bar["etiqueta"] = (
+            df_bar["fecha_date"].dt.strftime("%d/%m")
+            + " " + df_bar["festivo_nombre"].str[:10]
+        )
         fig_fb = px.bar(
             df_bar.sort_values("fecha_date"),
             x="etiqueta", y="mae", color="modelo", barmode="group",
             color_discrete_map={"Baseline": COLOR_ERROR, mod_c: "#7EBE31"},
-            labels={"mae":"MAE (pasajeros)","etiqueta":"Festivo","modelo":"Modelo"},
-            title=f"MAE por festivo — Baseline vs {mod_c}", height=400,
+            labels={"mae":"MAE (pasajeros)","etiqueta":"","modelo":"Modelo"},
+            title=f"MAE por festivo — Baseline vs {mod_c}", height=460,
         )
         fig_fb.update_layout(
-            template="plotly_white", xaxis_tickangle=-35,
-            legend=dict(orientation="h", yanchor="bottom", y=1.02),
-            margin=dict(t=50,b=100),
+            template="plotly_white",
+            xaxis=dict(tickangle=-90, tickfont=dict(size=11)),
+            legend=dict(orientation="v", yanchor="top", y=1, xanchor="left", x=1.02),
+            margin=dict(t=50, b=160, r=120),
         )
         st.plotly_chart(fig_fb, use_container_width=True)
 
     # ── Tendencia 2022-2025 ───────────────────────────────────────────────
-    else:
+    elif vista.startswith("📉"):
         # predictions.csv solo tiene 2025 (test set).
         # Usamos featured.parquet para la serie histórica completa 2022-2025.
         df_tend = df_feat[["fecha","pasajeros"]].copy()
@@ -1237,6 +1253,111 @@ def tab4_modelo_ml(df_pred: pd.DataFrame, df_feat: pd.DataFrame, metrics: dict, 
                 return ["background-color:#d4edda;font-weight:bold" if i==imin else "" for i in s.index]
             return [""]*len(s)
         st.dataframe(df_ms.style.apply(_hl, subset=["MAE"]), use_container_width=True, hide_index=True)
+
+    # ── Simulación de producción ──────────────────────────────────────────
+    elif vista.startswith("🔬"):
+        st.subheader("¿Sigue siendo confiable el modelo con datos que nunca vio?")
+        st.caption(
+            "Holdout: 22-30 septiembre 2025 — separado antes de entrenar, "
+            "evaluado al final como si fuera data nueva llegando hoy."
+        )
+
+        holdout_data = metrics.get("holdout_produccion", {})
+        if not holdout_data:
+            st.warning("No hay datos de holdout. Ejecuta primero `python src/03_models.py`.")
+            return
+
+        modelos_hold = holdout_data.get("modelos", {})
+
+        # Semáforos por modelo
+        cols_sem = st.columns(len(modelos_hold))
+        todos_estables = True
+        modelos_degradados = []
+
+        for i, (nombre, info) in enumerate(modelos_hold.items()):
+            mae_hold = info["mae"]
+            drift    = info["drift_pct"]
+            if drift >= 30:
+                icono = "🔴"
+                todos_estables = False
+                modelos_degradados.append(nombre)
+            elif drift >= 15:
+                icono = "⚠️"
+                todos_estables = False
+                modelos_degradados.append(nombre)
+            else:
+                icono = "✅"  # drift < 15 % — incluye mejoras (período sin festivos)
+
+            mae_test_val = metrics.get(nombre, {}).get("global", {}).get("mae", 0)
+            with cols_sem[i]:
+                st.metric(
+                    label=f"{icono} {nombre}",
+                    value=f"{mae_hold:,.0f}",
+                    delta=f"{drift:+.1f}%",
+                    delta_color="inverse",
+                    help=f"MAE test set: {mae_test_val:,.0f} pax",
+                )
+
+        st.markdown("---")
+
+        # Gráfico LGB_PerLinea holdout
+        _hp = Path("data/output/predictions_holdout.csv")
+        df_hold_csv = cargar_predictions_holdout(_hp.stat().st_mtime if _hp.exists() else 0)
+        if not df_hold_csv.empty:
+            df_lgb_h = df_hold_csv[df_hold_csv["modelo"] == "LGB_PerLinea"].copy()
+            if not df_lgb_h.empty:
+                df_lgb_agg = df_lgb_h.groupby("fecha")[["real", "prediccion"]].mean().reset_index()
+
+                fig_hold = go.Figure()
+                fig_hold.add_vrect(
+                    x0=str(df_lgb_agg["fecha"].min()),
+                    x1=str(df_lgb_agg["fecha"].max()),
+                    fillcolor="rgba(126,190,49,0.08)",
+                    layer="below", line_width=0,
+                )
+                fig_hold.add_trace(go.Scatter(
+                    x=df_lgb_agg["fecha"], y=df_lgb_agg["real"],
+                    name="Real", mode="lines",
+                    line=dict(color="#009EB0", width=2.5),
+                    hovertemplate="%{x|%d %b} → %{y:,.0f} pax<extra>Real</extra>",
+                ))
+                fig_hold.add_trace(go.Scatter(
+                    x=df_lgb_agg["fecha"], y=df_lgb_agg["prediccion"],
+                    name="Predicho", mode="lines",
+                    line=dict(color="#7EBE31", width=2.0, dash="dot"),
+                    hovertemplate="%{x|%d %b} → %{y:,.0f} pax<extra>Predicho</extra>",
+                ))
+                fig_hold.update_layout(
+                    title="LGB_PerLinea sobre datos nunca vistos — sep 22-30, 2025",
+                    xaxis_title="Fecha", yaxis_title="Pasajeros promedio / hora",
+                    template="plotly_white", height=420,
+                    hovermode="x unified",
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02),
+                    margin=dict(t=60, b=40),
+                )
+                st.plotly_chart(fig_hold, use_container_width=True)
+
+        # Insight al pie
+        any_negative = any(info["drift_pct"] < -15 for info in modelos_hold.values())
+        if todos_estables and any_negative:
+            _insight(
+                "✅ Los modelos rinden <b>mejor</b> en el holdout que en el test set completo. "
+                "Esto es esperado: sep 22-30 es un período sin festivos ni eventos irregulares. "
+                "El MAE alto del test refleja la dificultad de los festivos, no debilidad del modelo. "
+                "<b>No se requiere reentrenamiento.</b>"
+            )
+        elif todos_estables:
+            _insight(
+                "✅ El modelo mantiene su desempeño en datos de producción. "
+                "No se requiere reentrenamiento en este período."
+            )
+        else:
+            nombres_str = ", ".join(modelos_degradados)
+            _insight(
+                f"⚠️ Se detecta degradación real en <b>{nombres_str}</b> (drift &gt; +15%). "
+                "Evaluar reentrenamiento con datos más recientes.",
+                color="red",
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -1496,7 +1617,8 @@ def main():
     with st.spinner("Cargando datos..."):
         df_feat = cargar_featured()
         df_pred = cargar_predictions()
-        metrics = cargar_metrics()
+        _mp = Path("data/output/metrics.json")
+        metrics = cargar_metrics(_mp.stat().st_mtime if _mp.exists() else 0)
 
     año_global, solo_laborales = render_sidebar(df_feat)
 
